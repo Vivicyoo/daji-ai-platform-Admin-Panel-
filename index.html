@@ -82,6 +82,22 @@
   .adm-tag.minus{background:#fef2f2;color:var(--red);}
   .adm-tag.gift{background:#fffbeb;color:var(--amber);}
   .adm-tag.refund{background:#eff6ff;color:#2563eb;}
+  .adm-tag.signin{background:#ecfeff;color:#0e7490;}
+  .adm-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid var(--gray-100);}
+  .adm-filters .adm-fld{flex-direction:row;align-items:center;gap:7px;}
+  .adm-filters .adm-fld label{white-space:nowrap;font-size:12px;}
+  .adm-filters input{height:32px;font-size:12.5px;background:#fff;}
+  .adm-filters .f-uid input{width:170px;}
+  .adm-filters .f-date input{width:138px;}
+  .adm-filters .f-sep{width:1px;height:20px;background:var(--gray-200);}
+  .adm-filters .f-gap{flex:1;}
+  .adm-filters .adm-btn{height:32px;}
+  .adm-chips{display:flex;gap:6px;flex-wrap:wrap;}
+  .adm-chips button{height:32px;padding:0 13px;border-radius:999px;border:1px solid var(--gray-200);background:#fff;color:var(--gray-600);font-size:12.5px;font-weight:600;cursor:pointer;transition:.14s;}
+  .adm-chips button:hover{border-color:var(--purple);color:var(--purple);}
+  .adm-chips button.on{background:var(--purple);border-color:var(--purple);color:#fff;}
+  .adm-uid{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:var(--gray-700);}
+  .adm-stat .v small{font-size:12px;font-weight:500;color:var(--gray-400);margin-left:6px;letter-spacing:0;}
   .toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);background:rgba(28,28,40,.94);color:#fff;padding:11px 20px;border-radius:10px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:.22s;z-index:999;}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
   @media(max-width:760px){.adm-shell{flex-direction:column;}.adm-side{width:100%;border-right:none;border-bottom:1px solid var(--gray-200);}.adm-nav{flex-direction:row;overflow-x:auto;}.adm-nav button{flex:none;}.adm-side-foot{display:none;}.adm-main{padding:18px 16px 40px;}.adm-head{flex-direction:column;}}
@@ -155,7 +171,7 @@ function loadAdmCfg(){
     });}
     if(raw.image){Object.keys(d.image).forEach(function(k){if(raw.image[k]!=null){d.image[k]=+raw.image[k];}});}
     if(raw.oneclickAdd!=null){d.oneclickAdd=+raw.oneclickAdd;}
-    if(Array.isArray(raw.packs)){d.packs.forEach(function(p,i){var r=raw.packs[i];if(!r){return;}['price','credits','gift'].forEach(function(f){if(r[f]!=null){p[f]=+r[f];}});});}
+    if(Array.isArray(raw.packs)){d.packs.forEach(function(p,i){var r=raw.packs[i];if(!r){return;}if(typeof r.tag==='string'&&r.tag.trim()){p.tag=r.tag.trim().slice(0,12);}['price','credits','gift'].forEach(function(f){if(r[f]!=null){p[f]=+r[f];}});});}
     if(raw.global){Object.keys(d.global).forEach(function(k){if(raw.global[k]!=null){d.global[k]=+raw.global[k];}});}
   }catch(e){}
   return d;
@@ -171,13 +187,16 @@ var ADM_TAB='video';
 var ADM_TAB_META={
   video:['视频定价','各视频场景基础分、时长 / 分辨率加价与功能项加分'],
   image:['图片定价','各图片工具单张单价与一键生图类型加价'],
-  packs:['充值套餐','套餐售价、到账积分与赠送积分'],
+  packs:['充值套餐','套餐名称、售价、到账积分与赠送积分'],
   global:['全局参数','首充加赠、每日签到与邀请返利比例'],
-  records:['发放记录','积分发放流水：充值到账 / 加赠 / 返利 / 退款'],
+  records:['发放记录','积分发放流水：按用户 ID、发放时间范围与发放类型筛选'],
   stats:['消耗统计','按工具聚合的积分消耗']
 };
 function admGetVal(path){var parts=String(path).split('.'),o=ADM_CFG;for(var i=0;i<parts.length-1;i++){o=o[parts[i]];if(!o){return 0;}}return o[parts[parts.length-1]];}
-function admSetVal(path,val){var parts=String(path).split('.'),o=ADM_CFG;for(var i=0;i<parts.length-1;i++){o=o[parts[i]];if(!o){return;}}o[parts[parts.length-1]]=val===''?0:(+val||0);}
+function admSetVal(path,val){var parts=String(path).split('.'),o=ADM_CFG,k=parts[parts.length-1];for(var i=0;i<parts.length-1;i++){o=o[parts[i]];if(!o){return;}}
+  /* 套餐名称是文本，其余数值项统一转数字 */
+  if(k==='tag'){o[k]=String(val==null?'':val).trim().slice(0,12);return;}
+  o[k]=val===''?0:(+val||0);}
 function admInput(path,label,hint){var v=admGetVal(path);return '<div class="adm-fld"><label>'+label+(hint?' <small>'+hint+'</small>':'')+'</label><input type="number" min="0" step="1" inputmode="numeric" data-path="'+path+'" value="'+v+'"></div>';}
 function admCard(title,sub,body){return '<div class="adm-card"><div class="adm-card-h">'+title+(sub?'<small>'+sub+'</small>':'')+'</div><div class="adm-card-b">'+body+'</div></div>';}
 function admGrid(inner){return '<div class="adm-grid">'+inner+'</div>';}
@@ -194,7 +213,7 @@ function admReset(){
   ['base','dur','res','feat'].forEach(function(g){Object.keys(ADM_CFG.video[g]).forEach(function(k){ADM_CFG.video[g][k]=d.video[g][k];});});
   Object.keys(ADM_CFG.image).forEach(function(k){ADM_CFG.image[k]=d.image[k];});
   ADM_CFG.oneclickAdd=d.oneclickAdd;
-  ADM_CFG.packs.forEach(function(p,i){p.price=d.packs[i].price;p.credits=d.packs[i].credits;p.gift=d.packs[i].gift;});
+  ADM_CFG.packs.forEach(function(p,i){p.tag=d.packs[i].tag;p.price=d.packs[i].price;p.credits=d.packs[i].credits;p.gift=d.packs[i].gift;});
   Object.keys(ADM_CFG.global).forEach(function(k){ADM_CFG.global[k]=d.global[k];});
   toast('已恢复默认配置');
   renderAdmin();
@@ -205,7 +224,7 @@ function fmtAdmTime(t){
   var p=function(n){return ('0'+n).slice(-2);};
   return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
 }
-var ADM_LOG_TAG={plus:['plus','充值到账'],gift:['gift','赠送 / 签到'],refund:['refund','失败返还'],minus:['minus','创作消耗']};
+function escAdm(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function admVideoTab(){
   var h='';
   h+=admCard('场景基础分','单条视频的基础积分',admGrid(
@@ -236,16 +255,17 @@ function admImageTab(){
 }
 function admPacksTab(){
   var rows=ADM_CFG.packs.map(function(p,i){
+    if(!p.tag){p.tag=ADM_DEFAULTS.packs[i].tag||('套餐'+(i+1));}
     var real=(+p.credits||0)+(+p.gift||0);
     var unit=real>0?((+p.price||0)/real).toFixed(3):'—';
-    return '<tr><td><b>'+p.tag+'</b>'+(p.hot?' <span class="adm-tag gift">推荐</span>':'')+'</td>'+
+    return '<tr><td><input type="text" maxlength="12" data-path="packs.'+i+'.tag" value="'+escAdm(p.tag)+'" style="width:110px!important"></td>'+
       '<td><input type="number" min="0" step="1" data-path="packs.'+i+'.price" value="'+p.price+'"></td>'+
       '<td><input type="number" min="0" step="1" data-path="packs.'+i+'.credits" value="'+p.credits+'"></td>'+
       '<td><input type="number" min="0" step="1" data-path="packs.'+i+'.gift" value="'+p.gift+'"></td>'+
-      '<td class="num">'+real.toLocaleString()+' 积分</td><td>¥'+unit+' / 积分</td></tr>';
+      '<td class="num">'+real.toLocaleString()+' 积分</td><td>¥'+unit+' / 积分</td><td>'+(p.hot?'<span class="adm-tag gift">推荐</span>':'<span style="color:var(--gray-400)">—</span>')+'</td></tr>';
   }).join('');
   return admCard('套餐配置','售价 / 到账积分 / 赠送积分（实得与折合单价实时计算）',
-    '<table class="adm-table"><thead><tr><th>套餐</th><th>售价 ¥</th><th>到账积分</th><th>赠送积分</th><th>实得积分</th><th>折合单价</th></tr></thead><tbody>'+rows+'</tbody></table>');
+    '<table class="adm-table"><thead><tr><th>套餐名称</th><th>售价 ¥</th><th>到账积分</th><th>赠送积分</th><th>实得积分</th><th>折合单价</th><th>标记</th></tr></thead><tbody>'+rows+'</tbody></table>');
 }
 function admGlobalTab(){
   return admCard('全局奖励参数','改动后影响创作台的充值页文案、支付发放与签到',
@@ -260,23 +280,56 @@ function getAdmLog(){
   try{var a=JSON.parse(localStorage.getItem('wb_credit_log')||'[]');return Array.isArray(a)?a:[];}
   catch(e){return [];}
 }
+/* 发放记录：分类规则 + 筛选（用户 ID / 发放时间范围 / 发放类型） */
+var ADM_REC_FILTER={uid:'',from:'',to:'',type:'all'};
+var ADM_REC_TYPES=[['all','全部'],['recharge','充值到账'],['activity','活动赠送'],['signin','签到'],['refund','失败返还']];
+var ADM_REC_KIND={recharge:['plus','充值到账'],activity:['gift','活动赠送'],signin:['signin','签到'],refund:['refund','失败返还']};
+function admRecKind(e){
+  if(e.type==='refund'){return 'refund';}
+  var n=String(e.name||'');
+  if(n.indexOf('签到')>=0){return 'signin';}
+  if(n.indexOf('充值到账')>=0){return 'recharge';}
+  return 'activity';
+}
+function admRecFiltered(){
+  var f=ADM_REC_FILTER,uid=f.uid.trim().toLowerCase();
+  var from=f.from?new Date(f.from+'T00:00:00').getTime():-Infinity;
+  var to=f.to?new Date(f.to+'T23:59:59').getTime():Infinity;
+  return getAdmLog().filter(function(e){
+    if(e.type==='minus'){return false;}
+    if(f.type!=='all'&&admRecKind(e)!==f.type){return false;}
+    if(uid&&String(e.uid||'').toLowerCase().indexOf(uid)<0){return false;}
+    var t=new Date(e.t).getTime();
+    if(!isNaN(t)&&(t<from||t>to)){return false;}
+    return true;
+  });
+}
 function admRecordsTab(){
-  var log=getAdmLog().filter(function(e){return e.type!=='minus';});
+  var log=admRecFiltered();
+  var all=getAdmLog().filter(function(e){return e.type!=='minus';});
   var total=log.reduce(function(s,e){return s+(+e.v||0);},0);
   var bal=0;try{bal=+localStorage.getItem('wb_credits_v1')||0;}catch(e){}
+  var filtered=ADM_REC_FILTER.uid||ADM_REC_FILTER.from||ADM_REC_FILTER.to||ADM_REC_FILTER.type!=='all';
   var stat='<div class="adm-stat-row">'+
-    '<div class="adm-stat"><div class="k">累计发放积分</div><div class="v purple">'+total.toLocaleString()+'</div></div>'+
-    '<div class="adm-stat"><div class="k">发放笔数</div><div class="v">'+log.length+'</div></div>'+
-    '<div class="adm-stat"><div class="k">当前余额</div><div class="v green">'+bal.toLocaleString()+'</div></div></div>';
+    '<div class="adm-stat"><div class="k">'+(filtered?'筛选发放积分':'累计发放积分')+'</div><div class="v purple">'+total.toLocaleString()+'</div></div>'+
+    '<div class="adm-stat"><div class="k">'+(filtered?'筛选发放笔数':'发放笔数')+'</div><div class="v">'+log.length+(filtered?'<small>/ 共 '+all.length+' 笔</small>':'')+'</div></div>'+
+    '<div class="adm-stat"><div class="k">可用积分</div><div class="v green">'+bal.toLocaleString()+'<small>本浏览器账户当前剩余</small></div></div></div>';
+  var chips=ADM_REC_TYPES.map(function(t){return '<button data-rec-type="'+t[0]+'" class="'+(ADM_REC_FILTER.type===t[0]?'on':'')+'">'+t[1]+'</button>';}).join('');
+  var filters='<div class="adm-filters">'+
+    '<div class="adm-fld f-uid"><label>用户 ID</label><input type="search" id="recUid" placeholder="输入用户 ID" value="'+escAdm(ADM_REC_FILTER.uid)+'"></div>'+
+    '<div class="adm-fld f-date"><label>发放时间</label><input type="date" id="recFrom" value="'+escAdm(ADM_REC_FILTER.from)+'"></div>'+
+    '<div class="adm-fld f-date"><label>至</label><input type="date" id="recTo" value="'+escAdm(ADM_REC_FILTER.to)+'"></div>'+
+    '<div class="adm-fld"><label>发放类型</label><div class="adm-chips">'+chips+'</div></div>'+
+    '<div class="f-gap"></div>'+(filtered?'<button class="adm-btn" data-rec-act="clear">清空筛选</button>':'')+'</div>';
   var rows=log.map(function(e){
-    var tg=ADM_LOG_TAG[e.type]||['','其他'];
-    return '<tr><td>'+fmtAdmTime(e.t)+'</td><td><span class="adm-tag '+tg[0]+'">'+tg[1]+'</span></td>'+
+    var tg=ADM_REC_KIND[admRecKind(e)];
+    return '<tr><td class="adm-uid">'+escAdm(e.uid||'—')+'</td><td>'+fmtAdmTime(e.t)+'</td><td><span class="adm-tag '+tg[0]+'">'+tg[1]+'</span></td>'+
       '<td class="num" style="color:'+((+e.v||0)>=0?'#059669':'#dc2626')+'">'+((+e.v||0)>=0?'+':'')+(+e.v||0)+'</td>'+
-      '<td>'+e.name+'</td><td style="color:var(--gray-500)">'+(e.detail||'—')+'</td></tr>';
+      '<td>'+escAdm(e.name)+'</td><td style="color:var(--gray-500)">'+escAdm(e.detail||'—')+'</td></tr>';
   }).join('');
-  return stat+admCard('发放流水','来自创作台同源记录（最近 200 条）',
-    rows?'<table class="adm-table"><thead><tr><th>时间</th><th>类型</th><th>积分</th><th>说明</th><th>详情</th></tr></thead><tbody>'+rows+'</tbody></table>'
-        :'<div class="adm-empty">暂无发放记录，去创作台充值或签到后再看</div>');
+  return stat+admCard('发放流水',all.length?'共 '+all.length+' 条 · 当前显示 '+log.length+' 条':'暂无记录',filters+
+    (rows?'<table class="adm-table"><thead><tr><th>用户 ID</th><th>发放时间</th><th>发放类型</th><th>积分</th><th>说明</th><th>详情</th></tr></thead><tbody>'+rows+'</tbody></table>'
+         :(all.length?'<div class="adm-empty">没有符合条件的记录，试试放宽筛选条件</div>':'<div class="adm-empty">暂无发放记录，去创作台充值或签到后再看</div>')));
 }
 function admStatsTab(){
   var minus=getAdmLog().filter(function(e){return e.type==='minus';});
@@ -320,6 +373,21 @@ document.getElementById('admMain').addEventListener('click',function(e){
   var act=b.getAttribute('data-adm-act');
   if(act==='save'){admSave();}
   else if(act==='reset'){admReset();}
+});
+/* 发放记录筛选：类型 chips + 用户 ID / 时间范围（改动即生效并重绘） */
+document.getElementById('admMain').addEventListener('click',function(e){
+  var t=e.target.closest('[data-rec-type]');if(t){ADM_REC_FILTER.type=t.getAttribute('data-rec-type');renderAdmin();return;}
+  var c=e.target.closest('[data-rec-act="clear"]');if(c){ADM_REC_FILTER={uid:'',from:'',to:'',type:'all'};renderAdmin();}
+});
+document.getElementById('admMain').addEventListener('change',function(e){
+  var id=e.target.id;
+  if(id==='recUid'){ADM_REC_FILTER.uid=e.target.value;renderAdmin();}
+  else if(id==='recFrom'){ADM_REC_FILTER.from=e.target.value;renderAdmin();}
+  else if(id==='recTo'){ADM_REC_FILTER.to=e.target.value;renderAdmin();}
+});
+document.getElementById('admMain').addEventListener('keydown',function(e){
+  /* 用户 ID 输入框按回车立即筛选 */
+  if(e.key==='Enter'&&e.target.id==='recUid'){e.target.blur();}
 });
 /* 创作台改配置后，本页也实时感知（同源 storage 事件） */
 window.addEventListener('storage',function(e){
