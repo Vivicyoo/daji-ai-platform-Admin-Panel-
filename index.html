@@ -160,7 +160,7 @@ var ADM_DEFAULTS={
     res:{'720p':0,'1080p':10},
     feat:{genSub:5,customBg:5,lip:5,burnSub:5,keepBgm:0}
   },
-  image:{bg:8,whitebg:6,watermark:5,erase:8,oneclick:6,sellpoint:10,tryon:12,scene:10,recolor:8,detail:8,ruler:6,suite:5,itrans:5},
+  image:{bg:8,whitebg:6,watermark:5,erase:8,oneclick:6,sellpoint:10,tryon:12,scene:10,recolor:8,detail:8,ruler:6,suite:5,itrans:5,swatchGen:5},
   oneclickAdd:2,
   packs:[
     {id:'trial', tag:'体验包', price:6,   credits:60,   gift:0},
@@ -169,7 +169,7 @@ var ADM_DEFAULTS={
     {id:'create',tag:'创作包', price:198, credits:2400, gift:400},
     {id:'max',   tag:'至尊包', price:498, credits:6200, gift:1500}
   ],
-  global:{firstGift:100, dailyClaim:100, inviteStd:8, inviteCreate:12, inviteMax:15,
+  global:{firstGift:100, dailyClaim:100, inviteStd:8, inviteCreate:12, inviteMax:15, swatchFree:3,
     days:{signin:7, firstGift:90, packGift:365, activity:30}}   /* 赠送积分有效期（天），0 = 长期有效 */
 };
 function cloneAdm(o){return JSON.parse(JSON.stringify(o));}
@@ -263,7 +263,8 @@ function admImageTab(){
     ['oneclick','一键生图'],['sellpoint','AI卖点图'],['tryon','试穿试用'],['scene','一键试用'],
     ['recolor','商品换色'],['detail','AI细节图'],['ruler','AI商品标尺图'],['itrans','图片翻译'],['suite','电商套图']];
   var h='';
-  h+=admCard('单张单价','每个工具每张图的积分单价',admGrid(names.map(function(n){return admInput('image.'+n[0],n[1]);}).join('')));
+  h+=admCard('单张单价','每个工具每张图的积分单价',admGrid(names.map(function(n){return admInput('image.'+n[0],n[1]);}).join('')))+
+     admGrid(admInput('image.swatchGen','生成参考花色','商品换色 · 描述生成，免费次数用完后每次'));
   h+=admCard('一键生图类型加价','每多选 1 个生成类型，每张额外加的积分',admGrid(admInput('oneclickAdd','每个额外类型')));
   return h;
 }
@@ -294,7 +295,8 @@ function admGlobalTab(){
       admInput('global.dailyClaim','每日签到积分','每人每天可领')+
       admInput('global.inviteStd','邀请返利 · 标准包','单位 %')+
       admInput('global.inviteCreate','邀请返利 · 创作包','单位 %')+
-      admInput('global.inviteMax','邀请返利 · 至尊包','单位 %')));
+      admInput('global.inviteMax','邀请返利 · 至尊包','单位 %')+
+      admInput('global.swatchFree','参考花色免费生成次数','商品换色 · 描述生成，超出后按「生成参考花色」单价扣')));
 }
 function getAdmLog(){
   try{var a=JSON.parse(localStorage.getItem('wb_credit_log')||'[]');return Array.isArray(a)?a:[];}
