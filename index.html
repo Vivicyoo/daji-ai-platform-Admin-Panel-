@@ -83,8 +83,11 @@
   .adm-tag.gift{background:#fffbeb;color:var(--amber);}
   .adm-tag.refund{background:#eff6ff;color:#2563eb;}
   .adm-tag.signin{background:#ecfeff;color:#0e7490;}
-  /* 筛选区：独立成条，位于页面标题下方、统计卡片与表格上方 */
-  .adm-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:13px 16px;margin-bottom:14px;background:#fff;border:1px solid var(--gray-200);border-radius:12px;box-shadow:0 1px 3px rgba(17,24,39,.04);}
+  .adm-tag.pack{background:#f3e8ff;color:#7e22ce;}
+  .adm-tag.expire{background:#fef2f2;color:#dc2626;}
+  /* 筛选区：位于表格卡片内、表格正上方（统计卡片排在页面最上方） */
+  .adm-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:13px 18px;background:var(--gray-50);border-bottom:1px solid var(--gray-100);}
+  .adm-sel{height:32px;padding:0 8px;border:1px solid var(--gray-200);border-radius:7px;font-size:12.5px;color:var(--ink);background:#fff;font-family:inherit;}
   .adm-filters .adm-fld{flex-direction:row;align-items:center;gap:7px;}
   .adm-filters .adm-fld label{white-space:nowrap;font-size:12px;}
   .adm-filters input{height:32px;font-size:12.5px;background:#fff;}
@@ -159,7 +162,8 @@ var ADM_DEFAULTS={
     {id:'create',tag:'创作包', price:198, credits:2400, gift:400},
     {id:'max',   tag:'至尊包', price:498, credits:6200, gift:1500}
   ],
-  global:{firstGift:100, dailyClaim:100, inviteStd:8, inviteCreate:12, inviteMax:15}
+  global:{firstGift:100, dailyClaim:100, inviteStd:8, inviteCreate:12, inviteMax:15,
+    days:{signin:7, firstGift:90, packGift:365, activity:30}}   /* 赠送积分有效期（天），0 = 长期有效 */
 };
 function cloneAdm(o){return JSON.parse(JSON.stringify(o));}
 function loadAdmCfg(){
@@ -173,7 +177,9 @@ function loadAdmCfg(){
     if(raw.image){Object.keys(d.image).forEach(function(k){if(raw.image[k]!=null){d.image[k]=+raw.image[k];}});}
     if(raw.oneclickAdd!=null){d.oneclickAdd=+raw.oneclickAdd;}
     if(Array.isArray(raw.packs)){d.packs.forEach(function(p,i){var r=raw.packs[i];if(!r){return;}if(typeof r.tag==='string'&&r.tag.trim()){p.tag=r.tag.trim().slice(0,12);}['price','credits','gift'].forEach(function(f){if(r[f]!=null){p[f]=+r[f];}});});}
-    if(raw.global){Object.keys(d.global).forEach(function(k){if(raw.global[k]!=null){d.global[k]=+raw.global[k];}});}
+    if(raw.global){Object.keys(d.global).forEach(function(k){
+      if(k==='days'){if(raw.global.days){Object.keys(d.global.days).forEach(function(s){if(raw.global.days[s]!=null){d.global.days[s]=+raw.global.days[s];}});}return;}
+      if(raw.global[k]!=null){d.global[k]=+raw.global[k];}});}
   }catch(e){}
   return d;
 }
@@ -269,7 +275,13 @@ function admPacksTab(){
     '<table class="adm-table"><thead><tr><th>套餐名称</th><th>售价 ¥</th><th>到账积分</th><th>赠送积分</th><th>实得积分</th><th>折合单价</th><th>标记</th></tr></thead><tbody>'+rows+'</tbody></table>');
 }
 function admGlobalTab(){
-  return admCard('全局奖励参数','改动后影响创作台的充值页文案、支付发放与签到',
+  var g=ADM_CFG.global.days||{};
+  var days=admCard('赠送积分有效期','购买积分长期有效；以下赠送积分自到账之日起限时，到期自动失效，扣减时先到期的先扣',admGrid(
+      admInput('global.days.signin','签到积分','单位 天 · 0 = 长期有效')+
+      admInput('global.days.firstGift','首充加赠','单位 天')+
+      admInput('global.days.packGift','套餐赠送','单位 天')+
+      admInput('global.days.activity','活动赠送','单位 天 · 含邀请奖励')));
+  return days+admCard('全局奖励参数','改动后影响创作台的充值页文案、支付发放与签到',
     admGrid(
       admInput('global.firstGift','首充加赠积分','新用户首笔成功支付')+
       admInput('global.dailyClaim','每日签到积分','每人每天可领')+
@@ -283,14 +295,51 @@ function getAdmLog(){
 }
 /* 发放记录：分类规则 + 筛选（用户 ID / 发放时间范围 / 发放类型） */
 var ADM_REC_FILTER={uid:'',from:'',to:'',type:'all'};
-var ADM_REC_TYPES=[['all','全部'],['recharge','充值到账'],['activity','活动赠送'],['signin','签到'],['refund','失败返还']];
-var ADM_REC_KIND={recharge:['plus','充值到账'],activity:['gift','活动赠送'],signin:['signin','签到'],refund:['refund','失败返还']};
+var ADM_REC_TYPES=[['all','全部'],['recharge','充值到账'],['packGift','套餐赠送'],['firstGift','首充加赠'],['activity','活动赠送'],['signin','签到'],['refund','失败返还'],['expire','已过期']];
+var ADM_REC_KIND={recharge:['plus','充值到账'],packGift:['pack','套餐赠送'],firstGift:['pack','首充加赠'],activity:['gift','活动赠送'],signin:['signin','签到'],refund:['refund','失败返还'],expire:['expire','已过期']};
 function admRecKind(e){
   if(e.type==='refund'){return 'refund';}
+  if(e.type==='expire'){return 'expire';}
   var n=String(e.name||'');
   if(n.indexOf('签到')>=0){return 'signin';}
   if(n.indexOf('充值到账')>=0){return 'recharge';}
+  if(n.indexOf('套餐赠送')>=0){return 'packGift';}
+  if(n.indexOf('首充加赠')>=0){return 'firstGift';}
   return 'activity';
+}
+/* 手动发放积分：后台写发放单到共享存储，创作台读到后入账（按所选类型的有效期） */
+var ADM_GRANT_TYPES=[['signin','签到积分'],['firstGift','首充加赠'],['packGift','套餐赠送'],['activity','活动赠送']];
+var ADM_GRANT_OPEN=false;
+function admGrantCard(){
+  var uid='';try{uid=localStorage.getItem('wb_uid_v1')||'';}catch(e){}
+  var d=ADM_CFG.global.days||{};
+  var opts=ADM_GRANT_TYPES.map(function(t){var n=+d[t[0]]||0;return '<option value="'+t[0]+'" data-days="'+n+'">'+t[1]+'（默认 '+n+' 天）</option>';}).join('');
+  var first=+d[ADM_GRANT_TYPES[0][0]]||0;
+  return '<div class="adm-card" id="admGrant"><div class="adm-card-h">发放积分<small>发放给指定用户，按所选类型的有效期到账</small></div><div class="adm-card-b">'+
+    '<div class="adm-filters" style="margin:0;box-shadow:none">'+
+    '<div class="adm-fld f-uid"><label>用户 ID</label><input type="text" id="grantUid" placeholder="输入用户 ID" value="'+escAdm(uid)+'"></div>'+
+    '<div class="adm-fld"><label>发放类型</label><select id="grantType" class="adm-sel">'+opts+'</select></div>'+
+    '<div class="adm-fld"><label>积分数</label><input type="number" id="grantPts" min="1" step="1" value="100" style="width:100px"></div>'+
+    '<div class="adm-fld"><label>有效期</label><input type="number" id="grantDays" min="0" step="1" value="'+first+'" style="width:84px"><label>天 <small>0 = 长期有效</small></label></div>'+
+    '<button class="adm-btn primary" data-adm-act="grant-do">确认发放</button>'+
+    '</div><div class="adm-hint" id="grantMsg" style="display:none;margin:14px 0 0"></div></div></div>';
+}
+function admGrantDo(){
+  var box=document.getElementById('admGrant'),msg=document.getElementById('grantMsg');
+  var say=function(t,ok){msg.style.display='block';msg.style.background=ok?'#ecfdf5':'#fef2f2';msg.style.borderColor=ok?'#a7f3d0':'#fecaca';msg.style.color=ok?'#065f46':'#991b1b';msg.textContent=t;};
+  var uid=(document.getElementById('grantUid').value||'').trim();
+  var sel=document.getElementById('grantType'),type=sel.value,label=sel.options[sel.selectedIndex].text.replace(/（.*$/,'');
+  var pts=parseInt(document.getElementById('grantPts').value,10),days=parseInt(document.getElementById('grantDays').value,10);
+  if(!uid){say('请输入用户 ID');return;}
+  if(!(pts>0)){say('积分数需大于 0');return;}
+  if(isNaN(days)||days<0){say('有效期请填 0 或正整数天数');return;}
+  var exp=null;
+  if(days>0){var d=new Date();d.setHours(23,59,59,999);d.setDate(d.getDate()+days);exp=d.getTime();}
+  var a=[];try{a=JSON.parse(localStorage.getItem('wb_grant_inbox_v1')||'[]');if(!Array.isArray(a)){a=[];}}catch(e){}
+  a.push({id:'G'+Date.now().toString(36).toUpperCase(),uid:uid,src:type,label:label,pts:pts,exp:exp,ts:Date.now()});
+  try{localStorage.setItem('wb_grant_inbox_v1',JSON.stringify(a.slice(-100)));}
+  catch(e){say('发放失败：本地存储不可用',false);return;}
+  say('已向 '+uid+' 发放 '+label+' '+pts+' 积分（'+(exp?('有效期至 '+fmtAdmTime(exp).slice(0,10)):'长期有效')+'）。创作台打开后自动到账并记入发放记录。',true);
 }
 function admRecFiltered(){
   var f=ADM_REC_FILTER,uid=f.uid.trim().toLowerCase();
@@ -308,12 +357,14 @@ function admRecFiltered(){
 function admRecordsTab(){
   var log=admRecFiltered();
   var all=getAdmLog().filter(function(e){return e.type!=='minus';});
-  var total=log.reduce(function(s,e){return s+(+e.v||0);},0);
+  var total=log.reduce(function(s,e){return s+(admRecKind(e)==='expire'?0:(+e.v||0));},0);
+  var expired= log.filter(function(e){return admRecKind(e)==='expire';}).reduce(function(s,e){return s+Math.abs(+e.v||0);},0);
   var bal=0;try{bal=+localStorage.getItem('wb_credits_v1')||0;}catch(e){}
   var filtered=ADM_REC_FILTER.uid||ADM_REC_FILTER.from||ADM_REC_FILTER.to||ADM_REC_FILTER.type!=='all';
   var stat='<div class="adm-stat-row">'+
     '<div class="adm-stat"><div class="k">'+(filtered?'筛选发放积分':'累计发放积分')+'</div><div class="v purple">'+total.toLocaleString()+'</div></div>'+
-    '<div class="adm-stat"><div class="k">'+(filtered?'筛选发放笔数':'发放笔数')+'</div><div class="v">'+log.length+(filtered?'<small>/ 共 '+all.length+' 笔</small>':'')+'</div></div>'+
+    '<div class="adm-stat"><div class="k">'+(filtered?'筛选记录笔数':'记录笔数')+'</div><div class="v">'+log.length+(filtered?'<small>/ 共 '+all.length+' 笔</small>':'')+'</div></div>'+
+    '<div class="adm-stat"><div class="k">'+(filtered?'筛选已过期积分':'累计已过期积分')+'</div><div class="v orange">'+expired.toLocaleString()+'</div></div>'+
     '<div class="adm-stat"><div class="k">可用积分</div><div class="v green">'+bal.toLocaleString()+'<small>本浏览器账户当前剩余</small></div></div></div>';
   var chips=ADM_REC_TYPES.map(function(t){return '<button data-rec-type="'+t[0]+'" class="'+(ADM_REC_FILTER.type===t[0]?'on':'')+'">'+t[1]+'</button>';}).join('');
   var filters='<div class="adm-filters">'+
@@ -324,12 +375,15 @@ function admRecordsTab(){
     '<div class="f-gap"></div>'+(filtered?'<button class="adm-btn" data-rec-act="clear">清空筛选</button>':'')+'</div>';
   var rows=log.map(function(e){
     var tg=ADM_REC_KIND[admRecKind(e)];
+    var grant=+e.v>0;
+    var expTxt=grant?(e.exp?('至 '+fmtAdmTime(e.exp).slice(0,10)):'长期有效'):'—';
     return '<tr><td class="adm-uid">'+escAdm(e.uid||'—')+'</td><td>'+fmtAdmTime(e.t)+'</td><td><span class="adm-tag '+tg[0]+'">'+tg[1]+'</span></td>'+
       '<td class="num" style="color:'+((+e.v||0)>=0?'#059669':'#dc2626')+'">'+((+e.v||0)>=0?'+':'')+(+e.v||0)+'</td>'+
+      '<td style="color:'+(e.exp?'#b45309':'var(--gray-500)')+'">'+expTxt+'</td>'+
       '<td>'+escAdm(e.name)+'</td><td style="color:var(--gray-500)">'+escAdm(e.detail||'—')+'</td></tr>';
   }).join('');
-  return filters+stat+admCard('发放流水',all.length?'共 '+all.length+' 条 · 当前显示 '+log.length+' 条':'暂无记录',
-    (rows?'<table class="adm-table"><thead><tr><th>用户 ID</th><th>发放时间</th><th>发放类型</th><th>积分</th><th>说明</th><th>详情</th></tr></thead><tbody>'+rows+'</tbody></table>'
+  return stat+(ADM_GRANT_OPEN?admGrantCard():'')+admCard('发放流水',all.length?'共 '+all.length+' 条 · 当前显示 '+log.length+' 条':'暂无记录',filters+
+    (rows?'<table class="adm-table"><thead><tr><th>用户 ID</th><th>发放时间</th><th>发放类型</th><th>积分</th><th>有效期</th><th>说明</th><th>详情</th></tr></thead><tbody>'+rows+'</tbody></table>'
          :(all.length?'<div class="adm-empty">没有符合条件的记录，试试放宽筛选条件</div>':'<div class="adm-empty">暂无发放记录，去创作台充值或签到后再看</div>')));
 }
 function admStatsTab(){
@@ -353,7 +407,8 @@ function renderAdmin(){
   var t=ADM_TAB,meta=ADM_TAB_META[t]||['后台',''];
   var editable=(t==='video'||t==='image'||t==='packs'||t==='global');
   var head='<div class="adm-head"><div><h2>'+meta[0]+'</h2><p>'+meta[1]+'</p></div>'+
-    (editable?'<div class="adm-actions"><button class="adm-btn" data-adm-act="reset">恢复默认</button><button class="adm-btn primary" data-adm-act="save">保存配置</button></div>':'')+'</div>';
+    (editable?'<div class="adm-actions"><button class="adm-btn" data-adm-act="reset">恢复默认</button><button class="adm-btn primary" data-adm-act="save">保存配置</button></div>'
+     :(t==='records'?'<div class="adm-actions"><button class="adm-btn primary" data-adm-act="grant">'+(ADM_GRANT_OPEN?'收起发放':'发放积分')+'</button></div>':''))+'</div>';
   var hint=editable?'<div class="adm-hint">改完点击「保存配置」：配置写入本浏览器本地存储，与创作台同源共享。创作台刷新后即按新价格计费。</div>':'';
   var body='';
   if(t==='video'){body=admVideoTab();}
@@ -374,6 +429,16 @@ document.getElementById('admMain').addEventListener('click',function(e){
   var act=b.getAttribute('data-adm-act');
   if(act==='save'){admSave();}
   else if(act==='reset'){admReset();}
+  else if(act==='grant'){ADM_GRANT_OPEN=!ADM_GRANT_OPEN;renderAdmin();}
+  else if(act==='grant-do'){admGrantDo();}
+});
+/* 发放积分：切换类型时，有效期默认带入该类型的配置天数 */
+document.getElementById('admMain').addEventListener('change',function(e){
+  if(e.target.id==='grantType'){
+    var o=e.target.options[e.target.selectedIndex],d=document.getElementById('grantDays');
+    if(d&&o){d.value=o.getAttribute('data-days');}
+    var m=document.getElementById('grantMsg');if(m){m.style.display='none';}
+  }
 });
 /* 发放记录筛选：类型 chips + 用户 ID / 时间范围（改动即生效并重绘） */
 document.getElementById('admMain').addEventListener('click',function(e){
