@@ -93,7 +93,6 @@
   .adm-filters input{height:32px;font-size:12.5px;background:#fff;}
   .adm-filters .f-uid input{width:170px;}
   .adm-filters .f-date input{width:138px;}
-  .adm-filters .f-sep{width:1px;height:20px;background:var(--gray-200);}
   .adm-filters .f-gap{flex:1;}
   .adm-filters .adm-btn{height:32px;}
   .adm-chips{display:flex;gap:6px;flex-wrap:wrap;}
@@ -101,6 +100,14 @@
   .adm-chips button:hover{border-color:var(--purple);color:var(--purple);}
   .adm-chips button.on{background:var(--purple);border-color:var(--purple);color:#fff;}
   .adm-uid{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:var(--gray-700);}
+  .adm-filters .cnt{margin-left:auto;font-size:12px;color:var(--gray-500);}
+  .adm-modal{position:fixed;inset:0;background:rgba(17,24,39,.45);display:flex;align-items:center;justify-content:center;z-index:100;}
+  .adm-modal-box{width:400px;max-width:calc(100vw - 32px);background:#fff;border-radius:14px;padding:22px 22px 18px;}
+  .adm-modal-box h3{font-size:16px;font-weight:800;margin:0 0 16px;}
+  .adm-modal-box .adm-fld{margin-bottom:14px;}
+  .adm-modal-box .adm-fld input,.adm-modal-box .adm-fld select{height:38px;}
+  .adm-modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:6px;}
+  .adm-sub{color:var(--gray-400);font-size:12px;}
   .adm-stat .v small{font-size:12px;font-weight:500;color:var(--gray-400);margin-left:6px;letter-spacing:0;}
   .toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);background:rgba(28,28,40,.94);color:#fff;padding:11px 20px;border-radius:10px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:.22s;z-index:999;}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
@@ -196,7 +203,7 @@ var ADM_TAB_META={
   image:['图片定价','各图片工具单张单价与一键生图类型加价'],
   packs:['充值套餐','套餐名称、售价、到账积分与赠送积分'],
   global:['全局参数','首充加赠、每日签到与邀请返利比例'],
-  records:['发放记录','积分发放流水：按用户 ID、发放时间范围与发放类型筛选'],
+  records:['发放记录',''],
   stats:['消耗统计','按工具聚合的积分消耗']
 };
 function admGetVal(path){var parts=String(path).split('.'),o=ADM_CFG;for(var i=0;i<parts.length-1;i++){o=o[parts[i]];if(!o){return 0;}}return o[parts[parts.length-1]];}
@@ -307,39 +314,48 @@ function admRecKind(e){
   if(n.indexOf('首充加赠')>=0){return 'firstGift';}
   return 'activity';
 }
-/* 手动发放积分：后台写发放单到共享存储，创作台读到后入账（按所选类型的有效期） */
+/* 手动发放积分：右上角按钮打开弹窗；后台写发放单到共享存储，创作台读到后入账（按所选类型的有效期） */
 var ADM_GRANT_TYPES=[['signin','签到积分'],['firstGift','首充加赠'],['packGift','套餐赠送'],['activity','活动赠送']];
-var ADM_GRANT_OPEN=false;
-function admGrantCard(){
+function admGrantOpen(){
+  if(document.getElementById('admGrant')){return;}
   var uid='';try{uid=localStorage.getItem('wb_uid_v1')||'';}catch(e){}
   var d=ADM_CFG.global.days||{};
-  var opts=ADM_GRANT_TYPES.map(function(t){var n=+d[t[0]]||0;return '<option value="'+t[0]+'" data-days="'+n+'">'+t[1]+'（默认 '+n+' 天）</option>';}).join('');
-  var first=+d[ADM_GRANT_TYPES[0][0]]||0;
-  return '<div class="adm-card" id="admGrant"><div class="adm-card-h">发放积分<small>发放给指定用户，按所选类型的有效期到账</small></div><div class="adm-card-b">'+
-    '<div class="adm-filters" style="margin:0;box-shadow:none">'+
-    '<div class="adm-fld f-uid"><label>用户 ID</label><input type="text" id="grantUid" placeholder="输入用户 ID" value="'+escAdm(uid)+'"></div>'+
+  var opts=ADM_GRANT_TYPES.map(function(t){return '<option value="'+t[0]+'" data-days="'+(+d[t[0]]||0)+'">'+t[1]+'</option>';}).join('');
+  var m=document.createElement('div');
+  m.className='adm-modal';m.id='admGrant';
+  m.innerHTML='<div class="adm-modal-box"><h3>发放积分</h3>'+
+    '<div class="adm-fld"><label>用户 ID</label><input type="text" id="grantUid" placeholder="输入用户 ID" value="'+escAdm(uid)+'"></div>'+
     '<div class="adm-fld"><label>发放类型</label><select id="grantType" class="adm-sel">'+opts+'</select></div>'+
-    '<div class="adm-fld"><label>积分数</label><input type="number" id="grantPts" min="1" step="1" value="100" style="width:100px"></div>'+
-    '<div class="adm-fld"><label>有效期</label><input type="number" id="grantDays" min="0" step="1" value="'+first+'" style="width:84px"><label>天 <small>0 = 长期有效</small></label></div>'+
-    '<button class="adm-btn primary" data-adm-act="grant-do">确认发放</button>'+
-    '</div><div class="adm-hint" id="grantMsg" style="display:none;margin:14px 0 0"></div></div></div>';
+    '<div class="adm-fld"><label>积分数</label><input type="number" id="grantPts" min="1" step="1" value="100"></div>'+
+    '<div class="adm-fld"><label>有效期（天）</label><input type="number" id="grantDays" min="0" step="1" value="'+(+d[ADM_GRANT_TYPES[0][0]]||0)+'"><span class="adm-sub">填 0 表示长期有效</span></div>'+
+    '<div class="adm-modal-foot"><button class="adm-btn" data-adm-act="grant-close">取消</button><button class="adm-btn primary" data-adm-act="grant-do">确认发放</button></div></div>';
+  m.addEventListener('click',function(e){
+    var b=e.target.closest('[data-adm-act]');if(!b){return;}
+    if(b.getAttribute('data-adm-act')==='grant-close'){admGrantClose();}
+    else{admGrantDo();}
+    if(e.target===m){admGrantClose();}
+  });
+  m.addEventListener('change',function(e){
+    if(e.target.id==='grantType'){var o=e.target.options[e.target.selectedIndex],d2=document.getElementById('grantDays');if(d2&&o){d2.value=o.getAttribute('data-days');}}
+  });
+  document.body.appendChild(m);
 }
+function admGrantClose(){var m=document.getElementById('admGrant');if(m){m.remove();}}
 function admGrantDo(){
-  var box=document.getElementById('admGrant'),msg=document.getElementById('grantMsg');
-  var say=function(t,ok){msg.style.display='block';msg.style.background=ok?'#ecfdf5':'#fef2f2';msg.style.borderColor=ok?'#a7f3d0':'#fecaca';msg.style.color=ok?'#065f46':'#991b1b';msg.textContent=t;};
   var uid=(document.getElementById('grantUid').value||'').trim();
-  var sel=document.getElementById('grantType'),type=sel.value,label=sel.options[sel.selectedIndex].text.replace(/（.*$/,'');
+  var sel=document.getElementById('grantType'),type=sel.value,label=sel.options[sel.selectedIndex].text;
   var pts=parseInt(document.getElementById('grantPts').value,10),days=parseInt(document.getElementById('grantDays').value,10);
-  if(!uid){say('请输入用户 ID');return;}
-  if(!(pts>0)){say('积分数需大于 0');return;}
-  if(isNaN(days)||days<0){say('有效期请填 0 或正整数天数');return;}
+  if(!uid){toast('请输入用户 ID');return;}
+  if(!(pts>0)){toast('积分数需大于 0');return;}
+  if(isNaN(days)||days<0){toast('有效期请填 0 或正整数');return;}
   var exp=null;
   if(days>0){var d=new Date();d.setHours(23,59,59,999);d.setDate(d.getDate()+days);exp=d.getTime();}
   var a=[];try{a=JSON.parse(localStorage.getItem('wb_grant_inbox_v1')||'[]');if(!Array.isArray(a)){a=[];}}catch(e){}
   a.push({id:'G'+Date.now().toString(36).toUpperCase(),uid:uid,src:type,label:label,pts:pts,exp:exp,ts:Date.now()});
   try{localStorage.setItem('wb_grant_inbox_v1',JSON.stringify(a.slice(-100)));}
-  catch(e){say('发放失败：本地存储不可用',false);return;}
-  say('已向 '+uid+' 发放 '+label+' '+pts+' 积分（'+(exp?('有效期至 '+fmtAdmTime(exp).slice(0,10)):'长期有效')+'）。创作台打开后自动到账并记入发放记录。',true);
+  catch(e){toast('发放失败：本地存储不可用');return;}
+  admGrantClose();
+  toast('已向 '+uid+' 发放 '+label+' '+pts+' 积分');
 }
 function admRecFiltered(){
   var f=ADM_REC_FILTER,uid=f.uid.trim().toLowerCase();
@@ -357,34 +373,35 @@ function admRecFiltered(){
 function admRecordsTab(){
   var log=admRecFiltered();
   var all=getAdmLog().filter(function(e){return e.type!=='minus';});
-  var total=log.reduce(function(s,e){return s+(admRecKind(e)==='expire'?0:(+e.v||0));},0);
-  var expired= log.filter(function(e){return admRecKind(e)==='expire';}).reduce(function(s,e){return s+Math.abs(+e.v||0);},0);
+  var isExp=function(e){return admRecKind(e)==='expire';};
+  var total=all.reduce(function(s,e){return s+(isExp(e)?0:(+e.v||0));},0);
+  var expired=all.reduce(function(s,e){return s+(isExp(e)?Math.abs(+e.v||0):0);},0);
   var bal=0;try{bal=+localStorage.getItem('wb_credits_v1')||0;}catch(e){}
-  var filtered=ADM_REC_FILTER.uid||ADM_REC_FILTER.from||ADM_REC_FILTER.to||ADM_REC_FILTER.type!=='all';
   var stat='<div class="adm-stat-row">'+
-    '<div class="adm-stat"><div class="k">'+(filtered?'筛选发放积分':'累计发放积分')+'</div><div class="v purple">'+total.toLocaleString()+'</div></div>'+
-    '<div class="adm-stat"><div class="k">'+(filtered?'筛选记录笔数':'记录笔数')+'</div><div class="v">'+log.length+(filtered?'<small>/ 共 '+all.length+' 笔</small>':'')+'</div></div>'+
-    '<div class="adm-stat"><div class="k">'+(filtered?'筛选已过期积分':'累计已过期积分')+'</div><div class="v orange">'+expired.toLocaleString()+'</div></div>'+
-    '<div class="adm-stat"><div class="k">可用积分</div><div class="v green">'+bal.toLocaleString()+'<small>本浏览器账户当前剩余</small></div></div></div>';
-  var chips=ADM_REC_TYPES.map(function(t){return '<button data-rec-type="'+t[0]+'" class="'+(ADM_REC_FILTER.type===t[0]?'on':'')+'">'+t[1]+'</button>';}).join('');
+    '<div class="adm-stat"><div class="k">累计发放积分</div><div class="v purple">'+total.toLocaleString()+'</div></div>'+
+    '<div class="adm-stat"><div class="k">已过期积分</div><div class="v orange">'+expired.toLocaleString()+'</div></div>'+
+    '<div class="adm-stat"><div class="k">可用积分</div><div class="v green">'+bal.toLocaleString()+'</div></div></div>';
+  var opts=ADM_REC_TYPES.map(function(t){return '<option value="'+t[0]+'"'+(ADM_REC_FILTER.type===t[0]?' selected':'')+'>'+t[1]+'</option>';}).join('');
   var filters='<div class="adm-filters">'+
     '<div class="adm-fld f-uid"><label>用户 ID</label><input type="search" id="recUid" placeholder="输入用户 ID" value="'+escAdm(ADM_REC_FILTER.uid)+'"></div>'+
     '<div class="adm-fld f-date"><label>发放时间</label><input type="date" id="recFrom" value="'+escAdm(ADM_REC_FILTER.from)+'"></div>'+
     '<div class="adm-fld f-date"><label>至</label><input type="date" id="recTo" value="'+escAdm(ADM_REC_FILTER.to)+'"></div>'+
-    '<div class="adm-fld"><label>发放类型</label><div class="adm-chips">'+chips+'</div></div>'+
-    '<div class="f-gap"></div>'+(filtered?'<button class="adm-btn" data-rec-act="clear">清空筛选</button>':'')+'</div>';
+    '<div class="adm-fld"><label>类型</label><select id="recType" class="adm-sel">'+opts+'</select></div>'+
+    '<button class="adm-btn" data-rec-act="reset">重置</button>'+
+    '<span class="cnt">共 '+log.length+' 条</span></div>';
   var rows=log.map(function(e){
-    var tg=ADM_REC_KIND[admRecKind(e)];
-    var grant=+e.v>0;
+    var tg=ADM_REC_KIND[admRecKind(e)],v=+e.v||0,grant=v>0;
     var expTxt=grant?(e.exp?('至 '+fmtAdmTime(e.exp).slice(0,10)):'长期有效'):'—';
+    var dt=String(e.detail||'');
+    if(!dt||/^[-+]?\d+\s*积分$/.test(dt)){dt='';}
     return '<tr><td class="adm-uid">'+escAdm(e.uid||'—')+'</td><td>'+fmtAdmTime(e.t)+'</td><td><span class="adm-tag '+tg[0]+'">'+tg[1]+'</span></td>'+
-      '<td class="num" style="color:'+((+e.v||0)>=0?'#059669':'#dc2626')+'">'+((+e.v||0)>=0?'+':'')+(+e.v||0)+'</td>'+
+      '<td class="num" style="color:'+(v>=0?'#059669':'#dc2626')+'">'+(v>=0?'+':'')+v+'</td>'+
       '<td style="color:'+(e.exp?'#b45309':'var(--gray-500)')+'">'+expTxt+'</td>'+
-      '<td>'+escAdm(e.name)+'</td><td style="color:var(--gray-500)">'+escAdm(e.detail||'—')+'</td></tr>';
+      '<td>'+escAdm(e.name)+(dt?'<span class="adm-sub"> · '+escAdm(dt)+'</span>':'')+'</td></tr>';
   }).join('');
-  return stat+(ADM_GRANT_OPEN?admGrantCard():'')+admCard('发放流水',all.length?'共 '+all.length+' 条 · 当前显示 '+log.length+' 条':'暂无记录',filters+
-    (rows?'<table class="adm-table"><thead><tr><th>用户 ID</th><th>发放时间</th><th>发放类型</th><th>积分</th><th>有效期</th><th>说明</th><th>详情</th></tr></thead><tbody>'+rows+'</tbody></table>'
-         :(all.length?'<div class="adm-empty">没有符合条件的记录，试试放宽筛选条件</div>':'<div class="adm-empty">暂无发放记录，去创作台充值或签到后再看</div>')));
+  return stat+'<div class="adm-card">'+filters+
+    (rows?'<table class="adm-table"><thead><tr><th>用户 ID</th><th>发放时间</th><th>类型</th><th>积分</th><th>有效期</th><th>来源</th></tr></thead><tbody>'+rows+'</tbody></table>'
+         :'<div class="adm-empty">'+(all.length?'没有符合条件的记录':'暂无记录')+'</div>')+'</div>';
 }
 function admStatsTab(){
   var minus=getAdmLog().filter(function(e){return e.type==='minus';});
@@ -406,9 +423,9 @@ function renderAdmin(){
   var main=document.getElementById('admMain');if(!main){return;}
   var t=ADM_TAB,meta=ADM_TAB_META[t]||['后台',''];
   var editable=(t==='video'||t==='image'||t==='packs'||t==='global');
-  var head='<div class="adm-head"><div><h2>'+meta[0]+'</h2><p>'+meta[1]+'</p></div>'+
+  var head='<div class="adm-head"><div><h2>'+meta[0]+'</h2>'+(meta[1]?'<p>'+meta[1]+'</p>':'')+'</div>'+
     (editable?'<div class="adm-actions"><button class="adm-btn" data-adm-act="reset">恢复默认</button><button class="adm-btn primary" data-adm-act="save">保存配置</button></div>'
-     :(t==='records'?'<div class="adm-actions"><button class="adm-btn primary" data-adm-act="grant">'+(ADM_GRANT_OPEN?'收起发放':'发放积分')+'</button></div>':''))+'</div>';
+     :(t==='records'?'<div class="adm-actions"><button class="adm-btn primary" data-adm-act="grant">发放积分</button></div>':''))+'</div>';
   var hint=editable?'<div class="adm-hint">改完点击「保存配置」：配置写入本浏览器本地存储，与创作台同源共享。创作台刷新后即按新价格计费。</div>':'';
   var body='';
   if(t==='video'){body=admVideoTab();}
@@ -429,27 +446,18 @@ document.getElementById('admMain').addEventListener('click',function(e){
   var act=b.getAttribute('data-adm-act');
   if(act==='save'){admSave();}
   else if(act==='reset'){admReset();}
-  else if(act==='grant'){ADM_GRANT_OPEN=!ADM_GRANT_OPEN;renderAdmin();}
-  else if(act==='grant-do'){admGrantDo();}
+  else if(act==='grant'){admGrantOpen();}
 });
-/* 发放积分：切换类型时，有效期默认带入该类型的配置天数 */
-document.getElementById('admMain').addEventListener('change',function(e){
-  if(e.target.id==='grantType'){
-    var o=e.target.options[e.target.selectedIndex],d=document.getElementById('grantDays');
-    if(d&&o){d.value=o.getAttribute('data-days');}
-    var m=document.getElementById('grantMsg');if(m){m.style.display='none';}
-  }
-});
-/* 发放记录筛选：类型 chips + 用户 ID / 时间范围（改动即生效并重绘） */
+/* 发放记录筛选：用户 ID / 时间范围 / 类型下拉，改动即生效并重绘；「重置」清空条件 */
 document.getElementById('admMain').addEventListener('click',function(e){
-  var t=e.target.closest('[data-rec-type]');if(t){ADM_REC_FILTER.type=t.getAttribute('data-rec-type');renderAdmin();return;}
-  var c=e.target.closest('[data-rec-act="clear"]');if(c){ADM_REC_FILTER={uid:'',from:'',to:'',type:'all'};renderAdmin();}
+  var c=e.target.closest('[data-rec-act="reset"]');if(c){ADM_REC_FILTER={uid:'',from:'',to:'',type:'all'};renderAdmin();}
 });
 document.getElementById('admMain').addEventListener('change',function(e){
   var id=e.target.id;
   if(id==='recUid'){ADM_REC_FILTER.uid=e.target.value;renderAdmin();}
   else if(id==='recFrom'){ADM_REC_FILTER.from=e.target.value;renderAdmin();}
   else if(id==='recTo'){ADM_REC_FILTER.to=e.target.value;renderAdmin();}
+  else if(id==='recType'){ADM_REC_FILTER.type=e.target.value;renderAdmin();}
 });
 document.getElementById('admMain').addEventListener('keydown',function(e){
   /* 用户 ID 输入框按回车立即筛选 */
